@@ -152,3 +152,4 @@ dialog .todo .x{position:static}
 .pk{width:38px}.pk label{display:block;margin:-12px 0;padding:14px 12px 12px 0;cursor:pointer}th.pk{padding-bottom:6px}tr.on td{background:var(--penSoft)}
 .bulk{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 14px;margin:6px 0}.bulk .btn{border-color:var(--bg);background:none}.bulk .btn:hover{background:var(--bg);color:var(--ink)}.bulk .lk{color:inherit}
 @media(max-width:640px){.pk label{margin:0;padding:0}.bulk{position:static}}
+.supg{max-width:440px;overflow-wrap:anywhere}.supg details{margin-top:4px;font-size:14px}.supg summary{cursor:pointer;color:var(--pen)}.supg details p{margin:6px 0}

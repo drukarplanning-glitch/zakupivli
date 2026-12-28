@@ -8,7 +8,7 @@ const num = v => { const n = typeof v === 'number' ? v : C.toNum(v); return Numb
 const day = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : '';
 const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 const pick = (o, keys, n) => Object.fromEntries(keys.map(k => [k, str((o || {})[k], n)]));
-const CURS = ['UAH', 'USD', 'EUR'], SUP = ['name', 'edrpou', 'ipn', 'iban', 'bank', 'address', 'contact', 'phone', 'email', 'site'];
+const CURS = ['UAH', 'USD', 'EUR'], SUP = ['name', 'edrpou', 'ipn', 'iban', 'bank', 'address', 'contact', 'phone', 'email', 'site', 'goods', 'terms', 'note'];
 /* посилання на товар: лише звичайна вебадреса */
 const link = v => { v = str(v, 1500); if (!v) return ''; let u = null; try { u = new URL(v); } catch (e) {} need(u && /^https?:$/.test(u.protocol) && u.hostname.includes('.'), 'Посилання має починатися з https://'); return u.href; };
 const cleanFile = f => f && f.name ? { name: str(f.name, 120), at: +f.at || 0, ...(typeof f.path === 'string' && /^[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(f.path) ? { path: f.path } : {}) } : null;
@@ -217,9 +217,22 @@ const Actions = {
     if (newCats) await tx.put('settings', cats); return { added, updated, clash: clash.slice(0, 20), found: src.length };
   },
   async saveSupplier(tx, a) {
-    await buyer(tx); const v = pick(a, SUP), old = a.id ? okId(a.id) && await tx.get('suppliers', a.id) : null; need(!a.id || old, 'Постачальника не знайдено.'); need(v.name, 'Вкажіть назву.');
+    await buyer(tx); const v = pick(a, SUP, 1000), old = a.id ? okId(a.id) && await tx.get('suppliers', a.id) : null; need(!a.id || old, 'Постачальника не знайдено.'); need(v.name, 'Вкажіть назву.');
     need(!v.edrpou || !Object.values(await tx.all('suppliers')).some(s => s.id !== a.id && s.edrpou === v.edrpou), 'Постачальник із таким ЄДРПОУ вже є.');
     const d = { ...(old || { id: C.uid('s') }), ...v, vat: !!a.vat }; delete d.fresh; await tx.put('suppliers', d);
+  },
+  /* список з Excel: нових додаємо, у наявних заповнюємо лише порожнє, нічого не затираємо */
+  async importSuppliers(tx, a) {
+    await buyer(tx); need(Array.isArray(a.rows) && a.rows.length && a.rows.length <= 2000, 'У файлі немає рядків або їх понад 2 000.');
+    const all = Object.values(await tx.all('suppliers')); let added = 0, updated = 0, same = 0;
+    for (const x of a.rows) {
+      const v = pick(x, SUP, 1000); need(v.name, 'Є рядок без назви постачальника.'); const vat = x.vat === true || x.vat === false ? x.vat : null;
+      const old = (v.edrpou && all.find(s => s.edrpou === v.edrpou)) || all.find(s => C.norm(s.name) === C.norm(v.name) && !(v.edrpou && s.edrpou));
+      if (!old) { const d = { id: C.uid('s'), ...v, vat }; all.push(d); await tx.put('suppliers', d); added++; continue; }
+      let ch = false; for (const k of SUP) if (v[k] && !old[k]) { old[k] = v[k]; ch = true; } if (vat !== null && (old.vat === null || old.vat === undefined)) { old.vat = vat; ch = true; }
+      if (ch) { await tx.put('suppliers', old); updated++; } else same++;
+    }
+    return { added, updated, same };
   },
   /* ---------- адміністрування ---------- */
   async savePerson(tx, a) {
